@@ -258,6 +258,9 @@ class JellyfishLightingApiClient:
                     ws.sock.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
+                # Closing the socket before the thread has woken drops it from
+                # the thread's select(), which then sleeps out its timeout
+                self._controller._JellyFishController__ws_thread.join(timeout)
         self._controller.disconnect(timeout)
 
     def _force_close_connection(self):

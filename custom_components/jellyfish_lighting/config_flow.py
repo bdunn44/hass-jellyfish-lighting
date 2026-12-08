@@ -2,8 +2,8 @@
 from typing import Any
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
-from jellyfishlightspy import JellyFishException
 from .api import JellyfishLightingApiClient
 from .const import (
     LOGGER,
@@ -28,12 +28,12 @@ class JellyfishLightingFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
+            host = user_input[CONF_ADDRESS]
+            client = JellyfishLightingApiClient(host, None, self.hass)
             try:
-                host = user_input[CONF_ADDRESS]
                 LOGGER.info(
                     "Testing connection to JellyFish Lighting controller at %s...", host
                 )
-                client = JellyfishLightingApiClient(host, None, self.hass)
                 await client.async_connect()
                 LOGGER.info(
                     "Successfully connected to JellyFish Lighting controller at %s!",
@@ -44,15 +44,19 @@ class JellyfishLightingFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 data[CONF_NAME] = client.name
                 data[CONF_HOSTNAME] = client.hostname
                 data[CONF_VERSION] = client.version
-                await client.async_disconnect()
                 return self.async_create_entry(
                     title=user_input[CONF_ADDRESS], data=data
                 )
-            except JellyFishException:
+            except HomeAssistantError:
                 LOGGER.exception(
                     "Failed to connect to JellyFish Lighting controller at %s", host
                 )
                 errors["base"] = "cannot_connect"
+            finally:
+                try:
+                    await client.async_disconnect()
+                except HomeAssistantError:
+                    LOGGER.warning("Failed to disconnect from the JellyFish controller")
         else:
             user_input = {}
 

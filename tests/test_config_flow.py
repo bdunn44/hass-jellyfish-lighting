@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
-from jellyfishlightspy import JellyFishException
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.jellyfish_lighting.api import JellyfishLightingApiClient
 from custom_components.jellyfish_lighting.const import (
@@ -65,7 +65,7 @@ async def test_user_flow_cannot_connect(hass):
     with patch.object(
         JellyfishLightingApiClient,
         "async_connect",
-        AsyncMock(side_effect=JellyFishException("unreachable")),
+        AsyncMock(side_effect=HomeAssistantError("unreachable")),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_ADDRESS: ADDRESS}
@@ -73,6 +73,32 @@ async def test_user_flow_cannot_connect(hass):
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_user_flow_creates_entry_when_disconnect_fails(hass):
+    result = await start_flow(hass)
+    with (
+        patch.object(JellyfishLightingApiClient, "async_connect", AsyncMock()),
+        patch.object(
+            JellyfishLightingApiClient,
+            "async_get_controller_info",
+            fake_controller_info,
+        ),
+        patch.object(
+            JellyfishLightingApiClient,
+            "async_disconnect",
+            AsyncMock(side_effect=HomeAssistantError("timed out")),
+        ),
+        patch(
+            "custom_components.jellyfish_lighting.async_setup_entry",
+            return_value=True,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ADDRESS: ADDRESS}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_client_without_entry_handles_pushes(hass):

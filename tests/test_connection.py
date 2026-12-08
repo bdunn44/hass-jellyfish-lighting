@@ -4,7 +4,9 @@ import base64
 import hashlib
 import socket
 import threading
+from unittest.mock import patch
 
+from jellyfishlightspy import JellyFishController
 import pytest
 
 from custom_components.jellyfish_lighting.api import JellyfishLightingApiClient
@@ -90,6 +92,23 @@ async def test_disconnect_stops_reader_thread(hass, local_client):
 
     assert not thread.is_alive()
     assert sock.fileno() == -1
+
+
+async def test_reader_thread_exits_before_socket_is_closed(hass, local_client):
+    """Closing the socket first can leave the thread asleep in select()."""
+    await local_client.async_connect()
+    thread, _ = reader(local_client)
+    controller = local_client._controller
+    alive_at_close = []
+
+    def disconnect(timeout):
+        alive_at_close.append(thread.is_alive())
+        JellyFishController.disconnect(controller, timeout)
+
+    with patch.object(controller, "disconnect", disconnect):
+        await local_client.async_disconnect()
+
+    assert alive_at_close == [False]
 
 
 async def test_reconnect_stops_old_reader_thread(hass, local_client):
