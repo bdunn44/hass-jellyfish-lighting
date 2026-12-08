@@ -3,6 +3,8 @@
 import re
 from typing import Any
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.components.light import (
     LightEntity,
     LightEntityFeature,
@@ -29,6 +31,21 @@ def _to_jf_brightness(brightness: int) -> int:
 async def async_setup_entry(hass, entry, async_add_entities):
     """Setup light platform"""
     coord = hass.data[DOMAIN][entry.entry_id]
+
+    # Unique IDs were the zone name alone, which clashes when two controllers
+    # have a zone with the same name
+    registry = er.async_get(hass)
+
+    @callback
+    def migrate_unique_id(entity: er.RegistryEntry) -> dict[str, str] | None:
+        if entity.unique_id.startswith(f"{entry.entry_id}_"):
+            return None
+        unique_id = f"{entry.entry_id}_{entity.unique_id}"
+        if registry.async_get_entity_id(entity.domain, DOMAIN, unique_id):
+            return None
+        return {"new_unique_id": unique_id}
+
+    await er.async_migrate_entries(hass, entry.entry_id, migrate_unique_id)
     lights = [JellyfishLightingLight(coord, entry, zone) for zone in coord.api.zones]
     async_add_entities(lights)
 
@@ -51,7 +68,8 @@ class JellyfishLightingLight(JellyfishLightingEntity, LightEntity):
         """Initialize."""
         self.api: JellyfishLightingApiClient = coordinator.api
         self.zone = zone
-        self._attr_unique_id = re.sub("[^a-z0-9]", "_", zone.lower().strip("_"))
+        zone_id = re.sub("[^a-z0-9]", "_", zone.lower().strip("_"))
+        self._attr_unique_id = f"{entry.entry_id}_{zone_id}"
         self._attr_name = zone
         self._attr_is_on = False
         self._attr_effect = None

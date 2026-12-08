@@ -9,14 +9,22 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.jellyfish_lighting import async_remove_config_entry_device
 from custom_components.jellyfish_lighting.api import (
     JellyfishLightingApiClient,
     JellyFishLightingZoneData,
 )
-from custom_components.jellyfish_lighting.const import DOMAIN
+from custom_components.jellyfish_lighting.const import (
+    CONF_ADDRESS,
+    CONF_HOSTNAME,
+    CONF_NAME,
+    DOMAIN,
+)
 
 from .conftest import FIREWORKS, HOSTNAME
 
@@ -39,6 +47,13 @@ async def fake_get_data_before_info(self):
     await fake_get_data(self)
     self.name = None
     self.hostname = None
+
+
+async def fake_get_data_other(self):
+    """A poll of a second controller with the same zone names."""
+    await fake_get_data(self)
+    self.name = "Other JellyFish"
+    self.hostname = "JellyFish-OTHER.local"
 
 
 @pytest.fixture
@@ -74,6 +89,54 @@ async def test_device_uses_saved_info_until_controller_reports_it(
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
     assert len(entities) == 2
     assert config_entry.title == f"Test JellyFish ({HOSTNAME})"
+
+
+async def test_controllers_can_share_a_zone_name(hass, setup_entry):
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "192.0.2.11",
+            CONF_NAME: "Other JellyFish",
+            CONF_HOSTNAME: "JellyFish-OTHER.local",
+        },
+    )
+    other.add_to_hass(hass)
+    with patch.object(
+        JellyfishLightingApiClient, "async_get_data", fake_get_data_other
+    ):
+        assert await hass.config_entries.async_setup(other.entry_id)
+        await hass.async_block_till_done()
+
+    assert hass.states.get("light.test_jellyfish_front")
+    assert hass.states.get("light.other_jellyfish_front")
+
+
+async def test_zone_name_unique_ids_are_migrated(hass, config_entry):
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "light", DOMAIN, "front", config_entry=config_entry
+    )
+    with patch.object(JellyfishLightingApiClient, "async_get_data", fake_get_data):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    migrated = registry.async_get(old.entity_id)
+    assert migrated.unique_id == f"{config_entry.entry_id}_front"
+    assert hass.states.get(old.entity_id)
+    assert len(er.async_entries_for_config_entry(registry, config_entry.entry_id)) == 2
+
+
+async def test_migration_skips_ids_already_in_use(hass, config_entry):
+    registry = er.async_get(hass)
+    for unique_id in ("front", f"{config_entry.entry_id}_front"):
+        registry.async_get_or_create(
+            "light", DOMAIN, unique_id, config_entry=config_entry
+        )
+    with patch.object(JellyfishLightingApiClient, "async_get_data", fake_get_data):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert hass.states.get("light.test_jellyfish_back")
 
 
 async def test_only_stale_devices_can_be_removed(hass, setup_entry):
