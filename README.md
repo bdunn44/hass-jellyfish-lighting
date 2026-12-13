@@ -78,6 +78,23 @@ data:
   pattern: "Halloween/Lightning Storm"
 ```
 
+## Firmware updates
+
+Each controller has a **Firmware** update entity. It shows the installed firmware version and turns on when the controller reports that an update is available, so you can build a notification on it:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: update.jellyfish_firmware
+    to: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "A JellyFish firmware update is available. Install it from the JellyFish app."
+```
+
+The controller reports only that an update exists, not its version number, and Home Assistant can't install it. Install updates from the JellyFish Lighting app. Home Assistant asks the controller every 6 hours and whenever it reconnects.
+
 ## Changing the controller's address
 
 If your controller gets a new IP address, go to **Settings → Devices & services → JellyFish Lighting**, open the ⋮ menu on the controller's entry and choose **Reconfigure**. Enter the new address and the integration reconnects; your lights, automations and captured patterns are kept.

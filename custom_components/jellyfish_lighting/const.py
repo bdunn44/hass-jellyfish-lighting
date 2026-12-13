@@ -20,6 +20,8 @@ ICON = "mdi:home-lightbulb-outline"
 
 # Platforms
 LIGHT = "light"
+UPDATE = "update"
+PLATFORMS = [LIGHT, UPDATE]
 
 # Actions
 SERVICE_FORGET_CAPTURED_PATTERN = "forget_captured_pattern"

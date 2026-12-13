@@ -29,7 +29,7 @@ from .const import (
     DOMAIN,
     NAME,
     DEVICE,
-    LIGHT,
+    PLATFORMS,
     STARTUP_MESSAGE,
 )
 
@@ -120,7 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     )
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, [LIGHT])
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
@@ -130,7 +130,7 @@ class JellyfishLightingDataUpdateCoordinator(DataUpdateCoordinator):
     def __init__(self, hass: HomeAssistant, client: JellyfishLightingApiClient) -> None:
         """Initialize."""
         self.api = client
-        self.platforms = [LIGHT]
+        self.platforms = PLATFORMS
         super().__init__(hass, LOGGER, name=DOMAIN, update_interval=SCAN_INTERVAL)
 
     async def _async_update_data(self):
@@ -161,7 +161,7 @@ async def async_remove_config_entry_device(
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Handle removal of an entry."""
     LOGGER.info("Unloading JellyFish Lighting integration")
-    unloaded = await hass.config_entries.async_forward_entry_unload(entry, LIGHT)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         coordinator = hass.data[DOMAIN].pop(entry.entry_id)
         # Close the WebSocket so a reload doesn't leave the old connection

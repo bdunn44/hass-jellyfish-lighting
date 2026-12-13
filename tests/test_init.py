@@ -70,7 +70,7 @@ async def test_device_reports_current_firmware(hass, setup_entry):
 
     assert device.sw_version == "4.6.1"
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
-    assert len(entities) == 2
+    assert len(entities) == 3
 
 
 async def test_setup_gives_older_entries_a_unique_id(hass, setup_entry):
@@ -114,7 +114,7 @@ async def test_device_uses_saved_info_until_controller_reports_it(hass, config_e
     device = find_device(hass, config_entry, HOSTNAME)
     assert device.name == "Test JellyFish"
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
-    assert len(entities) == 2
+    assert len(entities) == 3
     assert config_entry.title == f"Test JellyFish ({HOSTNAME})"
 
 
@@ -150,7 +150,7 @@ async def test_zone_name_unique_ids_are_migrated(hass, config_entry):
     migrated = registry.async_get(old.entity_id)
     assert migrated.unique_id == f"{config_entry.entry_id}_front"
     assert hass.states.get(old.entity_id)
-    assert len(er.async_entries_for_config_entry(registry, config_entry.entry_id)) == 2
+    assert len(er.async_entries_for_config_entry(registry, config_entry.entry_id)) == 3
 
 
 async def test_migration_skips_ids_already_in_use(hass, config_entry):
