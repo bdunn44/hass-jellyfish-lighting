@@ -6,6 +6,18 @@
                 "description": "Set up JellyFish Lighting to integrate with Home Assistant.",
                 "data": {
                     "host": "Controller IP/Host"
+                },
+                "data_description": {
+                    "host": "The IP address or hostname of your JellyFish controller."
+                }
+            },
+            "reconfigure": {
+                "description": "Change the address Home Assistant uses to reach this JellyFish controller.",
+                "data": {
+                    "host": "Controller IP/Host"
+                },
+                "data_description": {
+                    "host": "The IP address or hostname of your JellyFish controller."
                 }
             }
         },
@@ -13,8 +25,8 @@
             "cannot_connect": "Failed to connect"
         },
         "abort": {
-            "already_configured": "Already configured. Only a single configuration possible.",
-            "cannot_connect": "Failed to connect"
+            "already_configured": "This controller is already set up in Home Assistant.",
+            "reconfigure_successful": "The controller's address was updated."
         }
     },
     "services": {

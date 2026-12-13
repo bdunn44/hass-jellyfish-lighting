@@ -83,17 +83,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     await client.async_load_captured_patterns()
     coordinator = JellyfishLightingDataUpdateCoordinator(hass, client=client)
     await coordinator.async_refresh()
-    # try:
-    #     await client.async_get_data()
-    # except Exception as e:
-    #     LOGGER.exception("Error fetching %s data", DOMAIN)
-    #     raise ConfigEntryNotReady from e
     # The controller may not have reported its info yet (it's busy flooding
     # push data on connect), so fall back to what was saved at setup. Using
     # None would register a second device with no hostname.
     name = client.name or entry.data.get(CONF_NAME)
     hostname = client.hostname or entry.data.get(CONF_HOSTNAME)
     hass.config_entries.async_update_entry(entry, title=f"{name} ({hostname})")
+    # Entries created before 1.3.13 have no unique ID. The hostname identifies
+    # the controller, which lets the config flow refuse to add it twice.
+    if (
+        entry.unique_id is None
+        and hostname
+        and not any(
+            other.unique_id == hostname
+            for other in hass.config_entries.async_entries(DOMAIN)
+        )
+    ):
+        hass.config_entries.async_update_entry(entry, unique_id=hostname)
 
     if not coordinator.last_update_success:
         # Each setup retry creates a new client, so close this one's connection
@@ -115,8 +121,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, [LIGHT])
-
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
 
@@ -172,10 +176,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the patterns captured for an entry when it's removed."""
     await captured_patterns_store(hass, entry.entry_id).async_remove()
-
-
-async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload config entry."""
-    LOGGER.info("Reloading JellyFish Lighting integration")
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
