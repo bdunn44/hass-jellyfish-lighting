@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.jellyfish_lighting.api import JellyfishLightingApiClient
@@ -37,6 +38,16 @@ FIREWORKS = {
     "direction": "Center",
     "fireworkSettings": {"spawnRate": 100, "colorPerLED": 3, "fireworkSpeed": 50},
 }
+
+
+def find_device(hass, config_entry, hostname):
+    """Return the config entry's device with the given hostname, if any."""
+    for device in dr.async_entries_for_config_entry(
+        dr.async_get(hass), config_entry.entry_id
+    ):
+        if (DOMAIN, hostname) in device.identifiers:
+            return device
+    return None
 
 
 @pytest.fixture(autouse=True)
