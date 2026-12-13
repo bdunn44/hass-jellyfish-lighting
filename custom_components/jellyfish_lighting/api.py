@@ -121,6 +121,11 @@ class JellyfishLightingApiClient:
         return self._hass.data.get(DOMAIN, {}).get(self._config_entry.entry_id)
 
     @property
+    def captured_patterns(self) -> List[str]:
+        """Names of the patterns captured from the JellyFish app"""
+        return sorted(self._captured)
+
+    @property
     def connecting(self) -> bool:
         """Indicates whether the client is currently attempting to connect to the controller"""
         return self._connecting.locked()
@@ -302,12 +307,17 @@ class JellyfishLightingApiClient:
 
     def _update_device_info(self) -> None:
         """Updates the device registry when controller info changes (e.g. after a firmware update)"""
-        if not self.hostname:
+        if not self.hostname or self._config_entry is None:
             return
         registry = device_registry.async_get(self._hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, self.hostname)})
-        if device and device.sw_version != self.version:
-            registry.async_update_device(device.id, sw_version=self.version)
+        identifier = (DOMAIN, self.hostname)
+        # Devices are looked up per config entry: identifiers are no longer
+        # unique across entries, and this helper exists in every HA version
+        for device in device_registry.async_entries_for_config_entry(
+            registry, self._config_entry.entry_id
+        ):
+            if identifier in device.identifiers and device.sw_version != self.version:
+                registry.async_update_device(device.id, sw_version=self.version)
 
     def _update_patterns(self) -> None:
         # The controller pushes zone states before its pattern list on connect,
@@ -592,7 +602,9 @@ class JellyfishLightingApiClient:
             for zone_name, state in zone_states.items():
                 if not state:
                     continue
-                self.states[zone_name] = JellyFishLightingZoneData.from_zone_state(state)
+                self.states[zone_name] = JellyFishLightingZoneData.from_zone_state(
+                    state
+                )
 
         except JellyFishException as ex:
             raise HomeAssistantError(
@@ -604,7 +616,9 @@ class JellyfishLightingApiClient:
         await self.async_connect()
         try:
             LOGGER.debug("Turning on zone %s", zone)
-            await self._hass.async_add_executor_job(self._controller.turn_on, [zone], False)
+            await self._hass.async_add_executor_job(
+                self._controller.turn_on, [zone], False
+            )
         except JellyFishException as ex:
             raise HomeAssistantError(
                 f"Failed to turn on JellyFish Lighting zone '{zone}'"
@@ -615,7 +629,9 @@ class JellyfishLightingApiClient:
         await self.async_connect()
         try:
             LOGGER.debug("Turning off zone %s", zone)
-            await self._hass.async_add_executor_job(self._controller.turn_off, [zone], False)
+            await self._hass.async_add_executor_job(
+                self._controller.turn_off, [zone], False
+            )
         except JellyFishException as ex:
             raise HomeAssistantError(
                 f"Failed to turn off JellyFish Lighting zone '{zone}'"

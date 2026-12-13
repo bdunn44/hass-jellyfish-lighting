@@ -26,7 +26,7 @@ from custom_components.jellyfish_lighting.const import (
     DOMAIN,
 )
 
-from .conftest import FIREWORKS, HOSTNAME
+from .conftest import FIREWORKS, HOSTNAME, find_device
 
 PATTERN = "Halloween/Candy Corn Fireworks"
 
@@ -66,25 +66,52 @@ async def setup_entry(hass, config_entry):
 
 async def test_device_reports_current_firmware(hass, setup_entry):
     # The config entry was created on 3.1.4; the controller now reports 4.6.1
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, HOSTNAME)})
+    device = find_device(hass, setup_entry, HOSTNAME)
 
     assert device.sw_version == "4.6.1"
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
     assert len(entities) == 2
 
 
-async def test_device_uses_saved_info_until_controller_reports_it(
-    hass, config_entry
-):
+async def test_setup_gives_older_entries_a_unique_id(hass, setup_entry):
+    assert setup_entry.unique_id == HOSTNAME
+
+
+async def test_setup_leaves_a_duplicate_entry_without_unique_id(hass, setup_entry):
+    """A controller added twice before 1.3.13 keeps working on both entries."""
+    duplicate = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "192.0.2.10",
+            CONF_NAME: "Test JellyFish",
+            CONF_HOSTNAME: HOSTNAME,
+        },
+    )
+    duplicate.add_to_hass(hass)
+    with patch.object(JellyfishLightingApiClient, "async_get_data", fake_get_data):
+        assert await hass.config_entries.async_setup(duplicate.entry_id)
+        await hass.async_block_till_done()
+
+    assert duplicate.unique_id is None
+
+
+async def test_device_firmware_is_refreshed_after_an_update(hass, setup_entry):
+    client = hass.data[DOMAIN][setup_entry.entry_id].api
+    client.version = "4.7.0"
+    client._update_device_info()
+
+    assert find_device(hass, setup_entry, HOSTNAME).sw_version == "4.7.0"
+
+
+async def test_device_uses_saved_info_until_controller_reports_it(hass, config_entry):
     with patch.object(
         JellyfishLightingApiClient, "async_get_data", fake_get_data_before_info
     ):
         assert await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-    registry = dr.async_get(hass)
-    assert registry.async_get_device(identifiers={(DOMAIN, None)}) is None
-    device = registry.async_get_device(identifiers={(DOMAIN, HOSTNAME)})
+    assert find_device(hass, config_entry, None) is None
+    device = find_device(hass, config_entry, HOSTNAME)
     assert device.name == "Test JellyFish"
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
     assert len(entities) == 2
@@ -141,7 +168,7 @@ async def test_migration_skips_ids_already_in_use(hass, config_entry):
 
 async def test_only_stale_devices_can_be_removed(hass, setup_entry):
     registry = dr.async_get(hass)
-    current = registry.async_get_device(identifiers={(DOMAIN, HOSTNAME)})
+    current = find_device(hass, setup_entry, HOSTNAME)
     stale = registry.async_get_or_create(
         config_entry_id=setup_entry.entry_id,
         identifiers={(DOMAIN, "JellyFish-OLD.local")},

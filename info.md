@@ -69,5 +69,3 @@ do not imply endorsement.
 [buymecoffee]: https://www.buymeacoffee.com/bdunn44
 [buymecoffee-badge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=flat-square
 
-[example-zones]: example_zones.png
-[example-play-pattern]: example_play_pattern.png
