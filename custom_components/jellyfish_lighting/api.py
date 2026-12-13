@@ -3,6 +3,7 @@
 import asyncio
 import json
 import socket
+import time
 from typing import List, Tuple, Dict
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -39,6 +40,9 @@ MAX_MISSED_POLLS = 2
 # blip shouldn't flap entities, but a controller that's gone shouldn't show
 # stale state indefinitely.
 MAX_FAILED_RECONNECTS = 2
+# The controller only reports whether a firmware update is available when
+# asked for its version, so ask again this often (seconds)
+FIRMWARE_CHECK_INTERVAL = 6 * 60 * 60
 
 # Upper bound (seconds) for the exponential backoff between reconnect attempts
 MAX_RECONNECT_DELAY = 300
@@ -92,6 +96,9 @@ class JellyfishLightingApiClient:
         self.name: str = None
         self.hostname: str = None
         self.version: str = None
+        # Whether the controller reports that a firmware update is available
+        self.update_available: bool | None = None
+        self._last_firmware_check = time.monotonic()
         self._controller.add_listener(
             on_message=self._recieve_push,
             on_error=self._attempt_reconnect,
@@ -427,8 +434,14 @@ class JellyfishLightingApiClient:
                 self.hostname = self._controller.hostname
                 LOGGER.debug("[PUSH UPDATE] Hostname: %s", self.hostname)
             elif FIRMWARE_VERSION_DATA in data:
-                self.version = self._controller.firmware_version.ver
-                LOGGER.debug("[PUSH UPDATE] Version: %s", self.version)
+                firmware = self._controller.firmware_version
+                self.version = firmware.ver
+                self.update_available = getattr(firmware, "isUpdate", None)
+                LOGGER.debug(
+                    "[PUSH UPDATE] Version: %s (update available: %s)",
+                    self.version,
+                    self.update_available,
+                )
                 self._update_device_info()
             elif ZONE_CONFIG_DATA in data:
                 self.zones = self._controller.zone_names
@@ -566,6 +579,7 @@ class JellyfishLightingApiClient:
                 raise HomeAssistantError(
                     f"No zone data received from JellyFish controller at {self.address}"
                 )
+        await self._async_check_firmware()
         try:
             await self.async_get_zone_states()
             self._missed_polls = 0
@@ -575,6 +589,25 @@ class JellyfishLightingApiClient:
                 self.address,
             )
             self._note_missed_poll()
+
+    async def _async_check_firmware(self) -> None:
+        """Asks the controller for its version every FIRMWARE_CHECK_INTERVAL.
+
+        The reply arrives as a push update, which refreshes the version and
+        whether an update is available.
+        """
+        if time.monotonic() - self._last_firmware_check < FIRMWARE_CHECK_INTERVAL:
+            return
+        self._last_firmware_check = time.monotonic()
+        try:
+            await self._hass.async_add_executor_job(
+                self._controller.get_firmware_version, 30
+            )
+        except JellyFishException:
+            LOGGER.debug(
+                "Firmware version check timed out for %s; will retry later",
+                self.address,
+            )
 
     async def async_get_controller_info(self):
         """Retrieves basic information from the controller"""

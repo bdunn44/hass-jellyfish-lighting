@@ -23,6 +23,7 @@ async def async_get_config_entry_diagnostics(
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "controller": {
             "firmware_version": client.version,
+            "update_available": client.update_available,
             "connected": client.connected,
             "available": client.available,
             "last_update_success": coordinator.last_update_success,
