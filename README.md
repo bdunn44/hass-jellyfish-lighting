@@ -8,9 +8,13 @@
 [![Community Forum][forum-badge]][forum]
 [![BuyMeCoffee][buymecoffee-badge]][buymecoffee]
 
-This component is designed to integrate with [JellyFish Lighting][jellyfish-lighting] installations. It currently supports turning lights on & off, setting solid colors with brightness control, and playing patterns saved on the controller or captured from the JellyFish app's library. If your installation includes more than one zone you can control each zone individually.
+This component is designed to integrate with [JellyFish Lighting][jellyfish-lighting] installations. It currently supports turning lights on & off, setting solid colors with brightness control, and playing patterns saved on the controller (including Music Box patterns) or captured from the JellyFish app's library. If your installation includes more than one zone you can control each zone individually.
 
-<img src=".github/images/combined.png" alt="Screenshots of JellyFish Lighting integration for Home Assistant" style="max-width:600px"/>
+<img src=".github/images/combined.png" alt="A JellyFish zone in Home Assistant: brightness control, the pattern list, and the color picker" width="800"/>
+
+Your controller appears as a device with one light per zone:
+
+<img src=".github/images/device.png" alt="The JellyFish controller's device page in Home Assistant, showing its firmware version and a light for each zone" width="560"/>
 
 This is an unofficial integration that has not been developed or endorsed by JellyFish Lighting.
 
@@ -61,6 +65,22 @@ data:
   rgb_color: "{{ state_attr('light.jellyfish_front', 'pattern_colors')[0] }}"
 ```
 
+<img src=".github/images/pattern_colors_template.png" alt="Home Assistant's template editor showing the effect and pattern_colors attributes of a zone running Christmas/Red Green" width="700"/>
+
+### Music Box patterns
+
+If you have a JellyFish Music Box, its music-reactive patterns appear in the effect list under the `_JF-MUSIC` folder (for example `_JF-MUSIC/Music Halloween bar`). Play them like any other pattern, from the light's effect list or from scripts and automations:
+
+```yaml
+action: light.turn_on
+target:
+  entity_id: light.jellyfish_front
+data:
+  effect: "_JF-MUSIC/Music Halloween bar"
+```
+
+Music Box patterns need version 1.3.10 or later of this integration.
+
 ### Patterns from the JellyFish app's library
 
 Patterns shown with a cloud icon in the JellyFish app aren't stored on the controller, so the integration can't list them up front. Once you run one from the app, Home Assistant captures it and adds it to the effect list. From then on you can play it from Home Assistant like any other pattern, including in automations and at any brightness.
@@ -81,6 +101,8 @@ data:
 ## Changing the controller's address
 
 If your controller gets a new IP address, go to **Settings → Devices & services → JellyFish Lighting**, open the ⋮ menu on the controller's entry and choose **Reconfigure**. Enter the new address and the integration reconnects; your lights, automations and captured patterns are kept.
+
+<img src=".github/images/entry_menu.png" alt="The controller entry's menu, with Download diagnostics and Reconfigure" width="340"/>
 
 Each controller can only be added once. If you add a controller that's already set up, Home Assistant updates the existing entry's address instead of creating a second one.
 
@@ -111,6 +133,3 @@ do not imply endorsement.
 [releases-badge]: https://img.shields.io/github/v/release/bdunn44/hass-jellyfish-lighting?include_prereleases&style=flat-square
 [buymecoffee]: https://www.buymeacoffee.com/bdunn44
 [buymecoffee-badge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=flat-square
-
-[example-zones]: example_zones.png
-[example-play-pattern]: example_play_pattern.png
