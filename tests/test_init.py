@@ -73,6 +73,28 @@ async def test_device_reports_current_firmware(hass, setup_entry):
     assert len(entities) == 2
 
 
+async def test_setup_gives_older_entries_a_unique_id(hass, setup_entry):
+    assert setup_entry.unique_id == HOSTNAME
+
+
+async def test_setup_leaves_a_duplicate_entry_without_unique_id(hass, setup_entry):
+    """A controller added twice before 1.3.13 keeps working on both entries."""
+    duplicate = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "192.0.2.10",
+            CONF_NAME: "Test JellyFish",
+            CONF_HOSTNAME: HOSTNAME,
+        },
+    )
+    duplicate.add_to_hass(hass)
+    with patch.object(JellyfishLightingApiClient, "async_get_data", fake_get_data):
+        assert await hass.config_entries.async_setup(duplicate.entry_id)
+        await hass.async_block_till_done()
+
+    assert duplicate.unique_id is None
+
+
 async def test_device_firmware_is_refreshed_after_an_update(hass, setup_entry):
     client = hass.data[DOMAIN][setup_entry.entry_id].api
     client.version = "4.7.0"
@@ -81,9 +103,7 @@ async def test_device_firmware_is_refreshed_after_an_update(hass, setup_entry):
     assert find_device(hass, setup_entry, HOSTNAME).sw_version == "4.7.0"
 
 
-async def test_device_uses_saved_info_until_controller_reports_it(
-    hass, config_entry
-):
+async def test_device_uses_saved_info_until_controller_reports_it(hass, config_entry):
     with patch.object(
         JellyfishLightingApiClient, "async_get_data", fake_get_data_before_info
     ):

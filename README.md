@@ -78,6 +78,16 @@ data:
   pattern: "Halloween/Lightning Storm"
 ```
 
+## Changing the controller's address
+
+If your controller gets a new IP address, go to **Settings → Devices & services → JellyFish Lighting**, open the ⋮ menu on the controller's entry and choose **Reconfigure**. Enter the new address and the integration reconnects; your lights, automations and captured patterns are kept.
+
+Each controller can only be added once. If you add a controller that's already set up, Home Assistant updates the existing entry's address instead of creating a second one.
+
+## Reporting a problem
+
+When you [open an issue](https://github.com/bdunn44/hass-jellyfish-lighting/issues), attach the integration's diagnostics: on the same ⋮ menu, choose **Download diagnostics**. The file lists the firmware version, zones, zone states and connection status. The controller's address, hostname and name are removed.
+
 ## Trademark Legal Notices
 
 All product names, trademarks and registered trademarks in the images in this

@@ -27,11 +27,11 @@ jobs:
     name: Check style formatting
     steps:
         - uses: "actions/checkout@v2"
-        - uses: "actions/setup-python@v1"
+        - uses: "actions/setup-python@v5"
           with:
             python-version: "3.x"
-        - run: python3 -m pip install black
-        - run: black .
+        - run: python3 -m pip install "black~=26.0"
+        - run: black --check .
   tests:
     runs-on: "ubuntu-latest"
     name: Run tests
